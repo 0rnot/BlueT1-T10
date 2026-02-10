@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schale's Equipment Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap');
+        
+        /* Base Theme */
+        :root {
+            --ba-blue: #00AEE1;
+            --ba-dark: #1e293b;
+            --ba-darker: #0f172a;
+            --ba-text: #e2e8f0;
+            --ba-accent: #facc15;
+        }
+
+        body { 
+            font-family: 'Noto Sans JP', sans-serif; 
+            background-color: var(--ba-darker); 
+            color: var(--ba-text);
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Custom Components */
+        .ba-card {
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid #334155;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(4px);
+        }
+        
+        .ba-header-strip {
+            background: linear-gradient(135deg, var(--ba-blue) 0%, #2563eb 100%);
+            transform: skewX(-15deg);
+            margin-left: -20px;
+            padding-left: 20px;
+            border-right: 4px solid var(--ba-accent);
+        }
+        
+        .stage-row {
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .stage-row:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-left-color: var(--ba-blue);
+        }
+        .stage-row.active {
+            background-color: rgba(59, 130, 246, 0.2);
+            border-left-color: var(--ba-accent);
+        }
+
+        .item-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 40px;
+        }
+        .item-main { background: #451a03; border: 1px solid #f59e0b; color: #fcd34d; font-weight: bold; }
+        .item-sub { background: #1e293b; border: 1px solid #475569; color: #94a3b8; }
+
+        /* Tab Animation */
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Dropdown Styling */
+        select {
+            background-color: #1e293b !important;
+            color: white !important;
+            border: 1px solid #475569;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        option {
+            background-color: #1e293b;
+            color: white;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 50;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .modal-overlay.open {
+            display: flex;
+            opacity: 1;
+        }
+        .modal-content {
+            background: #1e293b;
+            border: 1px solid #475569;
+            width: 90%; max-width: 600px;
+            max-height: 85vh;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transform: scale(0.95);
+            transition: transform 0.2s ease;
+        }
+        .modal-overlay.open .modal-content {
+            transform: scale(1);
+        }
+
+    </style>
+</head>
+<body class="p-4 md:p-6 min-h-screen flex flex-col items-center">
+
+    <div class="max-w-7xl w-full space-y-6">
+        
+        <!-- Top Control Bar -->
+        <div class="ba-card rounded-xl p-5 flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-2 h-full bg-yellow-400"></div>
+            
+            <div class="flex items-center gap-4 z-10 flex-1">
+                <div class="ba-header-strip px-6 py-2 shadow-lg">
+                    <h1 class="text-xl md:text-2xl font-black text-white italic transform skew-x-[15deg] tracking-wider">
+                        EQUIPMENT CALCULATOR
+                    </h1>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xs text-blue-400 font-bold tracking-widest uppercase">Schale Office</span>
+                    <span class="text-xs text-slate-500">Logistics Support System</span>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 z-10 bg-slate-900/50 p-2 rounded-lg border border-slate-700/50">
+                <div class="flex flex-col px-2">
+                    <label class="text-[10px] text-slate-400 font-bold uppercase mb-1">Target Tier</label>
+                    <select id="tierSelect" class="bg-slate-800 text-white font-bold text-lg focus:outline-none cursor-pointer hover:border-blue-500 transition w-40">
+                        <!-- JS Generated -->
+                    </select>
+                </div>
+                
+                <div class="w-px h-8 bg-slate-700 mx-2"></div>
+
+                <div class="flex flex-col gap-1">
+                    <button onclick="applyFixedRecommended()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-3 py-1.5 rounded font-bold transition">
+                        推奨セット (各1回)
+                    </button>
+                    <button onclick="applyVariableRecommended()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1.5 rounded font-bold transition shadow-lg shadow-blue-900/40 border border-blue-400/30">
+                        推奨セット (比率重視)
+                    </button>
+                </div>
+
+                <div class="w-px h-8 bg-slate-700 mx-2"></div>
+
+                <button onclick="openSearchModal()" class="bg-slate-800 hover:bg-slate-700 text-blue-400 border border-slate-600 p-2.5 rounded-lg font-bold transition group flex items-center gap-2" title="逆引き検索">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <span class="text-xs hidden md:inline text-slate-300 group-hover:text-white">検索</span>
+                </button>
+
+                <button onclick="clearAll()" class="px-4 py-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded font-bold transition text-sm">
+                    クリア
+                </button>
+                
+                <!-- Download Button -->
+                <button onclick="downloadSelf()" class="bg-slate-800 hover:bg-slate-700 text-white p-2.5 rounded-lg font-bold transition border border-slate-600 shadow-md group" title="HTMLを保存">
+                    <svg class="w-5 h-5 text-slate-300 group-hover:text-white transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Schedule A -->
+            <div class="lg:col-span-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between bg-slate-800/80 p-3 rounded-lg border-l-4 border-rose-500">
+                    <h2 class="font-bold text-white flex items-center gap-2">
+                        <span class="bg-rose-500 text-white w-6 h-6 rounded flex items-center justify-center text-xs font-black">A</span>
+                        A日程
+                    </h2>
+                    <div class="text-right">
+                        <div class="text-xs text-rose-300 font-bold"><span id="apCostA">0</span> AP</div>
+                        <div class="text-[10px] text-slate-500">合計 <span id="totalRunsA">0</span> 周</div>
+                    </div>
+                </div>
+                <div id="scheduleA_list" class="space-y-1 h-[600px] overflow-y-auto pr-2 ba-card rounded-lg p-2">
+                    <!-- List Generated via JS -->
+                </div>
+            </div>
+
+            <!-- Schedule B -->
+            <div class="lg:col-span-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between bg-slate-800/80 p-3 rounded-lg border-l-4 border-sky-500">
+                    <h2 class="font-bold text-white flex items-center gap-2">
+                        <span class="bg-sky-500 text-white w-6 h-6 rounded flex items-center justify-center text-xs font-black">B</span>
+                        B日程
+                    </h2>
+                    <div class="text-right">
+                        <div class="text-xs text-sky-300 font-bold"><span id="apCostB">0</span> AP</div>
+                        <div class="text-[10px] text-slate-500">合計 <span id="totalRunsB">0</span> 周</div>
+                    </div>
+                </div>
+                <div id="scheduleB_list" class="space-y-1 h-[600px] overflow-y-auto pr-2 ba-card rounded-lg p-2">
+                    <!-- List Generated via JS -->
+                </div>
+            </div>
+
+            <!-- Analysis Dashboard -->
+            <div class="lg:col-span-4 ba-card rounded-xl flex flex-col overflow-hidden h-fit">
+                
+                <!-- Tab Header -->
+                <div class="flex border-b border-slate-700 bg-slate-900/50">
+                    <button onclick="switchTab('main')" id="tab-main" class="flex-1 py-3 text-sm font-bold text-blue-400 border-b-2 border-blue-500 bg-slate-800/50 transition">
+                        メイン装備
+                    </button>
+                    <button onclick="switchTab('sub')" id="tab-sub" class="flex-1 py-3 text-sm font-bold text-slate-500 border-b-2 border-transparent hover:text-slate-300 transition">
+                        下位装備 (副産物)
+                    </button>
+                </div>
+
+                <!-- Tab Content: Main Drops -->
+                <div id="content-main" class="tab-content active p-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-slate-300 flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-yellow-400"></span> 獲得バランス (充足率)
+                        </h3>
+                        <span class="text-[10px] bg-blue-900/30 text-blue-300 px-2 py-1 rounded border border-blue-800">ヘアピン基準 (100%)</span>
+                    </div>
+                    
+                    <div id="resultsContainer" class="space-y-3">
+                        <div class="text-center text-slate-600 py-10 text-sm">
+                            推奨セットボタンを押すか<br>ステージを選択してください
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab Content: Sub Drops -->
+                <div id="content-sub" class="tab-content p-4">
+                    <div class="mb-4">
+                        <h3 class="text-sm font-bold text-slate-300 flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 下位Tierドロップ予想
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1">
+                            T5以上のステージでは下位装備もドロップします。
+                        </p>
+                    </div>
+                    <div id="subResultsContainer" class="space-y-4 max-h-[500px] overflow-y-auto pr-1">
+                        <!-- Generated via JS -->
+                    </div>
+                </div>
+
+                <!-- Footer Info -->
+                <div class="p-3 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-500 text-center">
+                    合計 <span id="totalTotalAP" class="text-slate-300 font-bold">0</span> AP (A+B)
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Search Modal -->
+    <div id="searchModal" class="modal-overlay">
+        <div class="modal-content shadow-2xl">
+            <div class="bg-slate-900 p-4 border-b border-slate-700 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    装備逆引き検索
+                </h3>
+                <button onclick="closeSearchModal()" class="text-slate-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-4 bg-slate-800">
+                <div class="flex gap-4 mb-4">
+                    <div class="flex-1">
+                        <label class="text-xs font-bold text-slate-400 block mb-1">Tier</label>
+                        <select id="searchTier" class="w-full bg-slate-900 text-white border border-slate-600 rounded p-2" onchange="runSearch()">
+                            <!-- Generated -->
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label class="text-xs font-bold text-slate-400 block mb-1">装備名</label>
+                        <select id="searchItem" class="w-full bg-slate-900 text-white border border-slate-600 rounded p-2" onchange="runSearch()">
+                            <!-- Generated -->
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="text-xs text-slate-400 mb-2 border-b border-slate-700 pb-2">検索結果 (ドロップ率が高い順)</div>
+                
+                <div id="searchResults" class="overflow-y-auto custom-scrollbar h-[300px] space-y-2">
+                    <!-- Results -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        // 画像の比率に基づく目標値
+        // ヘアピン:4, 時計:4, 帽子:3, 靴:3, 手袋:2, バッグ:2, バッジ:2, ネックレス:2, お守り:1
+        const TARGET_RATIOS = { 'ヘアピン':4, '時計':4, '帽子':3, '靴':3, '手袋':2, 'バッグ':2, 'バッジ':2, 'ネックレス':2, 'お守り':1 };
+        
+        // 推定ドロップ率 (Main, Sub)
+        const RATES = { main: [0.336, 0.252], sub2: [0.20, 0.15], sub3: [0.10, 0.075] };
+        
+        const TIER_DATA = {
+            1:  { areas: [1, 2],       sub: [] },
+            2:  { areas: [4, 5],       sub: [] },
+            3:  { areas: [7, 8],       sub: [] },
+            4:  { areas: [10, 11],     sub: [] },
+            5:  { areas: [13, 14],     sub: [2, 3] },
+            6:  { areas: [16, 17],     sub: [2, 3] },
+            7:  { areas: [19, 20],     sub: [2, 3] },
+            8:  { areas: [22, 23],     sub: [2, 3] },
+            9:  { areas: [25, 26],     sub: [2, 3] },
+            10: { areas: [28, 29],     sub: [2, 3] }
+        };
+
+        const GRIDS = {
+            A: [['帽子','手袋','靴'], ['手袋','バッグ','帽子'], ['靴','帽子','手袋'], ['バッグ','靴','ヘアピン'], ['バッジ','バッグ','帽子']],
+            B: [['ヘアピン','バッジ','時計'], ['ヘアピン','時計','ネックレス'], ['お守り','時計','ヘアピン'], ['時計','お守り','ネックレス'], ['ネックレス','バッジ','お守り']],
+            C: [['帽子','手袋','靴'], ['手袋','バッジ','帽子'], ['靴','帽子','ヘアピン'], ['ヘアピン','靴','バッグ'], ['バッジ','手袋','帽子']],
+            D: [['お守り','ネックレス','時計'], ['ヘアピン','時計','お守り'], ['バッグ','ネックレス','時計'], ['時計','お守り','バッジ'], ['ネックレス','ヘアピン','バッグ']],
+            E: [['帽子','手袋','靴'], ['手袋','バッジ','帽子'], ['靴','帽子','ヘアピン'], ['ヘアピン','バッジ','バッグ'], ['バッジ','手袋','帽子']],
+            F: [['お守り','ネックレス','時計'], ['ヘアピン','時計','靴'], ['バッグ','お守り','時計'], ['時計','手袋','バッジ'], ['ネックレス','ヘアピン','バッグ']] 
+        };
+
+        function getGrid(area) {
+            if([1,4,7,10].includes(area)) return GRIDS.A;
+            if([2,5,8,11].includes(area)) return GRIDS.B;
+            if([13,16,19,22].includes(area)) return GRIDS.C;
+            if([14,17,20,23].includes(area)) return GRIDS.D;
+            if([25,28].includes(area)) return GRIDS.E;
+            if([26,29].includes(area)) return GRIDS.F;
+            return GRIDS.A;
+        }
+
+        // --- STATE ---
+        let currentTier = 10;
+        let countsA = {}, countsB = {}; 
+        
+        // --- INIT ---
+        window.onload = () => {
+            const sel = document.getElementById('tierSelect');
+            const searchTierSel = document.getElementById('searchTier');
+            const searchItemSel = document.getElementById('searchItem');
+
+            for(let i=1; i<=10; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.text = `T${i}装備`;
+                if(i===10) opt.selected = true;
+                sel.appendChild(opt);
+                
+                // Search Tier
+                const opt2 = document.createElement('option');
+                opt2.value = i;
+                opt2.text = `Tier ${i}`;
+                if(i===10) opt2.selected = true;
+                searchTierSel.appendChild(opt2);
+            }
+            
+            // Search Item
+            Object.keys(TARGET_RATIOS).forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item;
+                opt.text = item;
+                searchItemSel.appendChild(opt);
+            });
+
+            sel.addEventListener('change', (e) => {
+                currentTier = parseInt(e.target.value);
+                clearAll();
+            });
+            clearAll();
+        };
+
+        // --- CORE LOGIC ---
+        function renderList(scheduleType, countObj) {
+            const container = document.getElementById(`schedule${scheduleType}_list`);
+            container.innerHTML = '';
+            const def = TIER_DATA[currentTier];
+            let allStages = [];
+            
+            def.areas.forEach(area => {
+                const grid = getGrid(area);
+                grid.forEach((items, idx) => {
+                    allStages.push({ id: `${area}-${idx+1}`, items: items });
+                });
+            });
+
+            allStages.forEach(stage => {
+                const count = countObj[stage.id] || 0;
+                const row = document.createElement('div');
+                row.className = `stage-row bg-slate-800/50 p-2 rounded border border-slate-700/50 flex justify-between items-center mb-1 ${count > 0 ? 'active' : ''}`;
+                
+                let dropsHtml = '';
+                stage.items.forEach((item, i) => {
+                    const typeClass = i===0 ? 'item-main' : 'item-sub';
+                    dropsHtml += `<span class="item-badge ${typeClass}">${item}</span> `;
+                });
+
+                row.innerHTML = `
+                    <div class="flex flex-col">
+                        <div class="flex items-center gap-2">
+                            <span class="font-black text-slate-300 text-sm w-10">${stage.id}</span>
+                            <div class="flex gap-1">${dropsHtml}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <input type="number" min="0" max="99" value="${count}" 
+                            class="w-12 bg-slate-900 border border-slate-600 rounded p-1 text-center text-white font-bold text-sm focus:border-blue-500 focus:outline-none"
+                            onchange="updateCount('${scheduleType}', '${stage.id}', this.value)"
+                            onclick="this.select()"
+                        >
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function updateCount(type, id, val) {
+            let v = parseInt(val) || 0;
+            if(v < 0) v = 0;
+            if(type === 'A') countsA[id] = v;
+            else countsB[id] = v;
+            renderList('A', countsA); 
+            renderList('B', countsB);
+            calc();
+        }
+
+        function clearAll() {
+            countsA = {};
+            countsB = {};
+            renderList('A', countsA);
+            renderList('B', countsB);
+            calc();
+        }
+
+        // --- RECOMMENDED SETS ---
+        function applyFixedRecommended() {
+            clearAll();
+            const def = TIER_DATA[currentTier];
+            const f = def.areas[0];
+            const b = def.areas[1];
+            
+            if(currentTier <= 4) {
+                // T1-T4 Fixed
+                countsA[`${b}-2`] = 1;
+                countsA[`${b}-1`] = 1; 
+                countsA[`${f}-3`] = 1;
+                countsB[`${f}-5`] = 1; 
+                countsB[`${f}-4`] = 1;
+                countsB[`${b}-4`] = 1;
+            } else if (currentTier <= 8) {
+                // T5-T8 Fixed
+                countsA[`${b}-2`] = 1;
+                countsA[`${b}-4`] = 1;
+                countsA[`${f}-3`] = 1;
+                countsA[`${b}-3`] = 1;
+                countsB[`${b}-2`] = 1;
+                countsB[`${f}-1`] = 1;
+                countsB[`${f}-5`] = 1;
+            } else {
+                // T9-T10 Fixed
+                countsA[`${b}-2`] = 1;
+                countsA[`${b}-4`] = 1;
+                countsA[`${f}-3`] = 1;
+                countsA[`${b}-3`] = 1;
+                countsB[`${b}-2`] = 1;
+                countsB[`${f}-1`] = 1;
+                countsB[`${b}-5`] = 1;
+                countsB[`${f}-5`] = 1;
+            }
+            renderList('A', countsA);
+            renderList('B', countsB);
+            calc();
+        }
+
+        function applyVariableRecommended() {
+            clearAll();
+            const def = TIER_DATA[currentTier];
+            const areas = [];
+            def.areas.forEach(area => {
+                const grid = getGrid(area);
+                grid.forEach((items, idx) => areas.push({ id: `${area}-${idx+1}`, items: items }));
+            });
+
+            // Improved Solver Logic: Weighted Deficit Reduction
+            // This aims to bring all items to their relative Target Ratios simultaneously.
+            let simCounts = {};
+            areas.forEach(s => simCounts[s.id] = 0);
+            
+            let currentDrops = {};
+            Object.keys(TARGET_RATIOS).forEach(k => currentDrops[k] = 0);
+
+            // Increase simulation steps for smoother distribution (approx 50-60 runs = 500-600 AP)
+            const MAX_ITERATIONS = 55; 
+            
+            for(let i=0; i<MAX_ITERATIONS; i++) {
+                let bestStage = null;
+                let bestScore = -Infinity;
+
+                areas.forEach(stage => {
+                    let score = 0;
+                    const drops = [stage.items[0], stage.items[1], stage.items[2]];
+                    const rates = [RATES.main[0], RATES.main[1], RATES.main[1]]; // Main, Sub, Sub
+
+                    // Calculate score based on "Value of Item"
+                    // Value increases if we have very few compared to the Target Ratio.
+                    // Value = TargetRatio / (CurrentCount + Epsilon)
+                    // This forces the algorithm to pick items that are lagging behind the ratio curve.
+                    
+                    for(let j=0; j<3; j++) {
+                        const item = drops[j];
+                        const rate = rates[j];
+                        const targetWeight = TARGET_RATIOS[item];
+                        const current = currentDrops[item];
+                        
+                        // "Weight" represents how badly we need this item right now relative to its target.
+                        // Adding +0.5 to current avoids division by zero and smooths the start.
+                        const weight = targetWeight / (current + 0.5);
+                        
+                        score += rate * weight;
+                    }
+
+                    if(score > bestScore) {
+                        bestScore = score;
+                        bestStage = stage;
+                    }
+                });
+
+                if(bestStage) {
+                    simCounts[bestStage.id]++;
+                    const d = bestStage.items;
+                    const r = [RATES.main[0], RATES.main[1], RATES.main[1]];
+                    for(let j=0; j<3; j++) currentDrops[d[j]] += r[j];
+                }
+            }
+
+            // Distribute to A and B evenly
+            let counter = 0;
+            Object.entries(simCounts).forEach(([id, count]) => {
+                if(count === 0) return;
+                const half = Math.floor(count / 2);
+                let a = half, b = half;
+                if(count % 2 !== 0) {
+                    if(counter % 2 === 0) a++; else b++;
+                    counter++;
+                }
+                countsA[id] = a; countsB[id] = b;
+            });
+
+            renderList('A', countsA);
+            renderList('B', countsB);
+            calc();
+        }
+
+        // --- SEARCH FEATURE ---
+        function openSearchModal() {
+            document.getElementById('searchModal').classList.add('open');
+            runSearch();
+        }
+        function closeSearchModal() {
+            document.getElementById('searchModal').classList.remove('open');
+        }
+        
+        function runSearch() {
+            const tTarget = parseInt(document.getElementById('searchTier').value);
+            const itemTarget = document.getElementById('searchItem').value;
+            const container = document.getElementById('searchResults');
+            container.innerHTML = '';
+
+            let results = [];
+
+            // Iterate all Tiers to find drops
+            for(let t=1; t<=10; t++) {
+                const def = TIER_DATA[t];
+                
+                // Check if this Tier drops the target T
+                let isMain = (t === tTarget);
+                let isSub2 = (t - 2 === tTarget); // T(N) drops T(N-2)
+                let isSub3 = (t - 3 === tTarget); // T(N) drops T(N-3)
+
+                if(!isMain && !isSub2 && !isSub3) continue;
+
+                // Check stages in this Tier
+                def.areas.forEach(area => {
+                    const grid = getGrid(area);
+                    grid.forEach((items, idx) => {
+                        const stageId = `${area}-${idx+1}`;
+                        
+                        items.forEach((item, slotIdx) => {
+                            if(item !== itemTarget) return;
+
+                            // Calculate Probability
+                            let rate = 0;
+                            let label = "";
+                            let rateClass = "text-slate-400";
+
+                            if(isMain) {
+                                rate = (slotIdx === 0) ? RATES.main[0] : RATES.main[1];
+                                label = "Main";
+                                rateClass = "text-emerald-400 font-bold";
+                            } else if(isSub2) {
+                                rate = (slotIdx === 0) ? RATES.sub2[0] : RATES.sub2[1];
+                                label = "Sub (T+2)";
+                                rateClass = "text-blue-400";
+                            } else if(isSub3) {
+                                rate = (slotIdx === 0) ? RATES.sub3[0] : RATES.sub3[1];
+                                label = "Sub (T+3)";
+                                rateClass = "text-slate-500";
+                            }
+
+                            if(rate > 0) {
+                                results.push({
+                                    id: stageId,
+                                    rate: rate,
+                                    label: label,
+                                    rateClass: rateClass,
+                                    slot: (slotIdx===0 ? "左" : "他")
+                                });
+                            }
+                        });
+                    });
+                });
+            }
+
+            // Sort by Rate Desc
+            results.sort((a,b) => b.rate - a.rate);
+
+            results.forEach(res => {
+                const pct = (res.rate * 100).toFixed(1) + "%";
+                container.innerHTML += `
+                    <div class="flex justify-between items-center bg-slate-700/50 p-2 rounded hover:bg-slate-700 transition">
+                        <div class="flex items-center gap-3">
+                            <span class="font-black text-white w-12">${res.id}</span>
+                            <span class="text-xs px-2 py-0.5 rounded bg-slate-800 border border-slate-600 ${res.rateClass}">${res.label}</span>
+                            <span class="text-xs text-slate-400">(${res.slot}枠)</span>
+                        </div>
+                        <span class="font-mono font-bold ${res.rateClass}">${pct}</span>
+                    </div>
+                `;
+            });
+
+            if(results.length === 0) {
+                container.innerHTML = '<div class="text-center text-slate-500 py-4">該当するステージはありません</div>';
+            }
+        }
+
+        // --- DOWNLOAD ---
+        function downloadSelf() {
+            const htmlContent = document.documentElement.outerHTML;
+            const blob = new Blob(['<!DOCTYPE html>' + htmlContent], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'BA_Equipment_Calculator.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('button[id^="tab-"]').forEach(el => {
+                el.classList.remove('border-blue-500', 'text-blue-400');
+                el.classList.add('border-transparent', 'text-slate-500');
+            });
+            document.getElementById(`content-${tab}`).classList.add('active');
+            const activeBtn = document.getElementById(`tab-${tab}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-500');
+            activeBtn.classList.add('border-blue-500', 'text-blue-400');
+        }
+
+        function calc() {
+            const totalA = Object.values(countsA).reduce((a,b)=>a+b, 0);
+            const totalB = Object.values(countsB).reduce((a,b)=>a+b, 0);
+            
+            document.getElementById('totalRunsA').innerText = totalA;
+            document.getElementById('totalRunsB').innerText = totalB;
+            document.getElementById('apCostA').innerText = totalA * 10;
+            document.getElementById('apCostB').innerText = totalB * 10;
+            document.getElementById('totalTotalAP').innerText = (totalA + totalB) * 10;
+
+            const mainDrops = {}; 
+            const subDrops = {}; 
+            Object.keys(TARGET_RATIOS).forEach(k => mainDrops[k] = 0);
+
+            const processStage = (id, count) => {
+                if(count<=0) return;
+                const [areaStr, idxStr] = id.split('-');
+                const area = parseInt(areaStr);
+                const idx = parseInt(idxStr) - 1;
+                const grid = getGrid(area);
+                const items = grid[idx];
+
+                if(items[0]) mainDrops[items[0]] += count * RATES.main[0];
+                if(items[1]) mainDrops[items[1]] += count * RATES.main[1];
+                if(items[2]) mainDrops[items[2]] += count * RATES.main[1];
+
+                TIER_DATA[currentTier].sub.forEach((offset) => {
+                    const subT = currentTier - offset;
+                    if(subT < 1) return;
+                    if(!subDrops[subT]) subDrops[subT] = {};
+                    const sRates = (offset === 2) ? RATES.sub2 : RATES.sub3;
+                    if(items[0]) subDrops[subT][items[0]] = (subDrops[subT][items[0]]||0) + count * sRates[0];
+                    if(items[1]) subDrops[subT][items[1]] = (subDrops[subT][items[1]]||0) + count * sRates[1];
+                    if(items[2]) subDrops[subT][items[2]] = (subDrops[subT][items[2]]||0) + count * sRates[1];
+                });
+            };
+
+            Object.entries(countsA).forEach(([id, c]) => processStage(id, c));
+            Object.entries(countsB).forEach(([id, c]) => processStage(id, c));
+
+            const resContainer = document.getElementById('resultsContainer');
+            resContainer.innerHTML = '';
+            
+            // 充足率計算 (比率に対してどれだけ取れているか)
+            const results = Object.keys(TARGET_RATIOS).map(k => ({ name: k, count: mainDrops[k], target: TARGET_RATIOS[k] }));
+            
+            // 基準となる充足率（最大の充足率を100%とするか、ヘアピンを基準にするか）
+            // UIでは「ヘアピン基準」とあるのでそれに従う
+            const hairpin = results.find(r => r.name === 'ヘアピン');
+            let base = (hairpin && hairpin.count > 0) ? (hairpin.count / hairpin.target) : 0;
+            
+            // もしヘアピンが0なら、最も高いものを基準にする（バーが振り切れないように）
+            if(base === 0) base = Math.max(...results.map(r => r.count/r.target)) || 1;
+
+            // ソート：充足率が高い順
+            results.sort((a,b) => (b.count/b.target) - (a.count/a.target));
+
+            // --- バー表示のためのスケーリング計算 ---
+            // 全アイテムの中で最大の達成率を取得
+            let maxPct = 0;
+            const itemPcts = results.map(r => {
+                const ratioProgress = (r.count / r.target);
+                const p = (ratioProgress / base) * 100;
+                if(p > maxPct) maxPct = p;
+                return { ...r, pct: p };
+            });
+
+            // 描画領域の右端を決定（最大値または125%の大きい方）
+            // これにより、突出して多いアイテムがあっても枠内に収まり、かつ基準(100%)付近が見やすくなる
+            const scaleMax = Math.max(maxPct, 125); 
+
+            itemPcts.forEach(r => {
+                if(r.count < 0.1 && totalA+totalB===0) return;
+                
+                const pct = r.pct;
+                const widthPct = (pct / scaleMax) * 100;
+                const linePos = (100 / scaleMax) * 100; // 100%基準線の位置
+                
+                let barColor = 'bg-emerald-500';
+                let textColor = 'text-emerald-400';
+                
+                if(r.name === 'ヘアピン') { 
+                    barColor='bg-blue-500'; textColor='text-blue-400'; 
+                } else {
+                    // 誤差範囲なら緑、大きく乖離していれば警告色
+                    if(pct < 85) { barColor='bg-rose-500'; textColor='text-rose-400'; }
+                    else if(pct > 130) { barColor='bg-amber-500'; textColor='text-amber-400'; }
+                }
+
+                resContainer.innerHTML += `
+                    <div class="mb-3">
+                        <div class="flex justify-between text-xs mb-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-300 w-16">${r.name}</span>
+                                <span class="text-[10px] text-slate-500 bg-slate-800 px-1 rounded border border-slate-700">比率 ${r.target}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-500">予想 <span class="text-white font-mono">${r.count.toFixed(1)}</span></span>
+                                <span class="font-bold ${textColor} w-10 text-right">${pct.toFixed(0)}%</span>
+                            </div>
+                        </div>
+                        <div class="relative h-2 w-full bg-slate-800 rounded-full overflow-hidden">
+                            <!-- 基準線 (100%) -->
+                            <div class="absolute top-0 bottom-0 border-l-2 border-slate-600 z-10" style="left: ${linePos}%" title="基準 (100%)"></div>
+                            <!-- バー -->
+                            <div class="absolute top-0 left-0 h-full ${barColor} transition-all duration-500" style="width: ${widthPct}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if(totalA+totalB===0) resContainer.innerHTML = '<div class="text-center text-slate-600 py-10 text-sm">推奨セットボタンを押すか<br>ステージを選択してください</div>';
+
+            const subContainer = document.getElementById('subResultsContainer');
+            subContainer.innerHTML = '';
+            
+            if(Object.keys(subDrops).length === 0) {
+                subContainer.innerHTML = '<div class="text-center text-slate-600 py-4 text-xs">このTierでは下位ドロップはありません</div>';
+            } else {
+                Object.keys(subDrops).sort((a,b)=>b-a).forEach(tier => {
+                    const drops = subDrops[tier];
+                    let html = `<div class="bg-slate-800/50 p-3 rounded mb-3 border border-slate-700/50">
+                        <div class="text-xs font-bold text-blue-300 mb-2 border-b border-slate-700 pb-1">Tier ${tier}</div>
+                        <div class="grid grid-cols-3 gap-2">`;
+                    
+                    Object.entries(drops).sort((a,b)=>b[1]-a[1]).forEach(([name, val]) => {
+                        if(val < 0.1) return;
+                        html += `
+                            <div class="flex justify-between items-center bg-slate-900/50 px-2 py-1 rounded">
+                                <span class="text-[10px] text-slate-400">${name}</span>
+                                <span class="text-xs font-mono text-emerald-400">${val.toFixed(1)}</span>
+                            </div>
+                        `;
+                    });
+                    html += `</div></div>`;
+                    subContainer.innerHTML += html;
+                });
+            }
+        }
+    </script>
+</body>
+</html>
